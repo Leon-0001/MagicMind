@@ -1,0 +1,45 @@
+{
+  "name": "magicmind",
+  "version": "0.1.0",
+  "description": "MagicMind — a thinking partner AI agent with memory, personality, and proactive intelligence",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/cli/index.ts",
+    "dev:frontend": "vite --config frontend/vite.config.ts",
+    "dev:electron": "NODE_ENV=development tsx electron/main.ts",
+    "build:frontend": "vite build --config frontend/vite.config.ts",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:all": "npm run build:frontend && npm run build:electron",
+    "start": "npm run build:all && npx electron dist-electron/main.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.6.2",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "ws": "^8.20.0",
+    "zustand": "^5.0.13"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^6.0.1",
+    "concurrently": "^9.2.1",
+    "electron": "^30.5.1",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.0.11",
+    "vitest": "^4.0.0"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-electron/
+dist-frontend/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+*.tgz
