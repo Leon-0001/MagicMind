@@ -18,7 +18,9 @@
     "start": "npm run build:all && npx electron dist-electron/main.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "setup:github": "bash scripts/setup-github.sh",
+    "push": "bash scripts/push.sh"
   },
   "dependencies": {
     "better-sqlite3": "^12.6.2",
