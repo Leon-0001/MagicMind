@@ -14,7 +14,7 @@ import { needsDecomposition } from "../thinking/index.js";
 import { analyzeResponseStrategy, compressContext, buildLeveledPrompt } from "../efficiency/optimizer.js";
 import { ToolRegistry, ToolExecutor, routeTool, webSearchTool, createTaskTools } from "../tools/index.js";
 import { GrowthEngine } from "../growth/index.js";
-import { createLLMClient } from "../../llm/client.js";
+import { createTieredLLMClient } from "../../llm/client.js";
 import type { LLMClient, RhythmMode } from "../../shared/types.js";
 
 function detectRhythm(input: string): RhythmMode {
@@ -55,12 +55,9 @@ export class BridgeEngine {
 
   constructor(dataDir: string) {
     this.dataDir = dataDir;
-    const apiKey = process.env.MAGICMIND_API_KEY;
-    const baseUrl = process.env.MAGICMIND_BASE_URL;
-    const model = process.env.MAGICMIND_MODEL;
 
-    this.llm = createLLMClient({ apiKey, baseUrl, model });
-    this.isReal = !!apiKey;
+    this.llm = createTieredLLMClient();
+    this.isReal = !!process.env.MAGICMIND_API_KEY;
 
     this.engine = new MagicMindEngine({ dataDir, llm: this.llm, locale: "zh" });
     this.personality = new PersonalityManager(dataDir);

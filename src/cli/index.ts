@@ -10,7 +10,7 @@
 import fs from "fs";
 import path from "path";
 import os from "os";
-import { createLLMClient } from "../llm/client.js";
+import { createTieredLLMClient } from "../llm/client.js";
 import { MagicMindEngine } from "../core/engine.js";
 import { ConversationSession } from "../core/session/conversation.js";
 import { PersonalityManager } from "../identity/personality.js";
@@ -144,12 +144,9 @@ function extractTopicHint(text: string): string {
 async function main() {
   const dataDir = path.join(os.homedir(), ".magicmind");
 
-  // LLM 客户端
-  const apiKey = process.env.MAGICMIND_API_KEY;
-  const baseUrl = process.env.MAGICMIND_BASE_URL;
-  const model = process.env.MAGICMIND_MODEL;
-  const llm = createLLMClient({ apiKey, baseUrl, model });
-  const isReal = !!apiKey;
+  // LLM 客户端（多厂商模式，读取 per-tier 环境变量）
+  const llm = createTieredLLMClient();
+  const isReal = !!process.env.MAGICMIND_API_KEY;
 
   // 初始化子系统
   const engine = new MagicMindEngine({ dataDir, llm, locale: "zh" });
@@ -254,7 +251,7 @@ ${C.cyan}╔══════════════════════�
     console.log(`${C.yellow}⚠ 未检测到 API Key，当前为演示模式。${C.reset}`);
     console.log(`${C.dim}  在 .env 文件中设置 MAGICMIND_API_KEY 以接入真实 LLM${C.reset}\n`);
   } else {
-    console.log(`${C.green}✓ 已接入 LLM${C.reset} ${C.dim}(${model || "default"})${C.reset}`);
+    console.log(`${C.green}✓ 已接入 LLM${C.reset} ${C.dim}(${process.env.MAGICMIND_MODEL || "default"})${C.reset}`);
   }
   const rapport = growthEngine.tracker.calculateRapport(growthEngine.logger);
 

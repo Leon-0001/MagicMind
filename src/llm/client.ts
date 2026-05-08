@@ -209,3 +209,139 @@ export function createLLMClient(opts?: {
   }
   return new MockLLMClient();
 }
+
+// ═══════════════════════════════════════
+//  多厂商 Tiered LLM Client
+// ═══════════════════════════════════════
+
+/** 每个 tier 的独立 LLM 配置 */
+export interface TierConfig {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
+/**
+ * TieredLLMClient — 按模型名路由到不同 provider
+ *
+ * 内部维护 model→client 映射表。
+ * 当 chat/chatStream/text 指定 model 时，
+ * 自动路由到对应的 provider 实例。
+ */
+export class TieredLLMClient implements LLMClient {
+  /** model 名 → client 映射 */
+  private modelMap: Map<string, LLMClient> = new Map();
+  /** 兜底 client（用于未映射的 model） */
+  private fallback: LLMClient;
+
+  constructor(
+    tiers: Map<string, TierConfig>,
+    fallback: LLMClient,
+  ) {
+    this.fallback = fallback;
+    for (const [modelName, cfg] of tiers) {
+      this.modelMap.set(
+        modelName,
+        new OpenAICompatibleClient({
+          apiKey: cfg.apiKey,
+          baseUrl: cfg.baseUrl,
+          model: cfg.model,
+        }),
+      );
+    }
+  }
+
+  /** 根据 model 名选择 client */
+  private pick(model?: string): LLMClient {
+    if (model && this.modelMap.has(model)) {
+      return this.modelMap.get(model)!;
+    }
+    return this.fallback;
+  }
+
+  async chat(request: LLMRequest): Promise<LLMResponse> {
+    return this.pick(request.model).chat(request);
+  }
+
+  async *chatStream(request: LLMRequest): AsyncGenerator<LLMStreamChunk> {
+    yield* this.pick(request.model).chatStream(request);
+  }
+
+  async text(prompt: string, opts?: {
+    systemPrompt?: string;
+    maxTokens?: number;
+    temperature?: number;
+  }): Promise<string> {
+    // text() 用于记忆编译等内部任务，直接用 fallback client（默认模型）
+    return this.fallback.text(prompt, opts);
+  }
+}
+
+/**
+ * 从环境变量读取 per-tier 配置
+ *
+ * 环境变量命名规则：
+ *   全局：MAGICMIND_API_KEY / MAGICMIND_BASE_URL / MAGICMIND_MODEL
+ *   快速：MAGICMIND_FAST_API_KEY / MAGICMIND_FAST_BASE_URL / MAGICMIND_FAST_MODEL
+ *   强力：MAGICMIND_STRONG_API_KEY / MAGICMIND_STRONG_BASE_URL / MAGICMIND_STRONG_MODEL
+ *
+ * per-tier 未设置时继承全局值。
+ */
+export function createTieredLLMClient(): LLMClient {
+  const globalKey  = process.env.MAGICMIND_API_KEY || "";
+  const globalUrl  = process.env.MAGICMIND_BASE_URL || "https://api.openai.com/v1";
+  const globalModel = process.env.MAGICMIND_MODEL || "deepseek-chat";
+
+  // 没有全局 key → Mock 模式
+  if (!globalKey) {
+    return new MockLLMClient();
+  }
+
+  const defaultTier: TierConfig = {
+    apiKey:  globalKey,
+    baseUrl: globalUrl,
+    model:   globalModel,
+  };
+
+  // 读取 per-tier 环境变量，缺省回退到全局
+  const fastTier: TierConfig = {
+    apiKey:  process.env.MAGICMIND_FAST_API_KEY   || globalKey,
+    baseUrl: process.env.MAGICMIND_FAST_BASE_URL   || globalUrl,
+    model:   process.env.MAGICMIND_FAST_MODEL      || globalModel,
+  };
+
+  const strongTier: TierConfig = {
+    apiKey:  process.env.MAGICMIND_STRONG_API_KEY  || globalKey,
+    baseUrl: process.env.MAGICMIND_STRONG_BASE_URL  || globalUrl,
+    model:   process.env.MAGICMIND_STRONG_MODEL     || globalModel,
+  };
+
+  // 构建 model→client 映射
+  const tiers = new Map<string, TierConfig>();
+  tiers.set(fastTier.model, fastTier);
+  if (strongTier.model !== fastTier.model) {
+    tiers.set(strongTier.model, strongTier);
+  }
+
+  // 默认 client（default tier）
+  const fallback = new OpenAICompatibleClient({
+    apiKey:  defaultTier.apiKey,
+    baseUrl: defaultTier.baseUrl,
+    model:   defaultTier.model,
+  });
+
+  const client = new TieredLLMClient(tiers, fallback);
+
+  // 打印配置摘要
+  const uniqueProviders = new Set([
+    fastTier.baseUrl,
+    defaultTier.baseUrl,
+    strongTier.baseUrl,
+  ]);
+  console.log(`[LLM] 多厂商模式：${uniqueProviders.size} 个 provider, ${tiers.size + 1} 个 model`);
+  console.log(`  fast    → ${fastTier.model} @ ${fastTier.baseUrl}`);
+  console.log(`  default → ${defaultTier.model} @ ${defaultTier.baseUrl}`);
+  console.log(`  strong  → ${strongTier.model} @ ${strongTier.baseUrl}`);
+
+  return client;
+}
